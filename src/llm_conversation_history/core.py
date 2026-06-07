@@ -197,18 +197,22 @@ class ConversationHistory:
         if len(self._messages) <= max_messages:
             return
 
-        system = [m for m in self._messages if m.role == "system"]
-        non_system = [m for m in self._messages if m.role != "system"]
+        # Indices of the non-system messages, in original order.
+        non_system_indices = [i for i, m in enumerate(self._messages) if m.role != "system"]
 
         # How many non-system slots remain after reserving space for system msgs?
-        budget = max(0, max_messages - len(system))
-        # Keep the tail (most recent non-system messages)
-        kept_non_system = non_system[-budget:] if budget > 0 else []
+        n_system = len(self._messages) - len(non_system_indices)
+        budget = max(0, max_messages - n_system)
 
-        # Rebuild in original relative order: system first, then non-system
-        # Actually preserve original order by filtering the original list
-        kept_set_ids = {id(m) for m in system + kept_non_system}
-        self._messages = [m for m in self._messages if id(m) in kept_set_ids]
+        # Keep the most recent (tail) non-system messages; drop the oldest.
+        # Track by position rather than object identity so that duplicate
+        # Message instances (the same object stored more than once) are
+        # handled correctly.
+        kept_indices = set(non_system_indices[-budget:]) if budget > 0 else set()
+
+        self._messages = [
+            m for i, m in enumerate(self._messages) if m.role == "system" or i in kept_indices
+        ]
 
     # ------------------------------------------------------------------
     # API conversion

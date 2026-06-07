@@ -339,6 +339,40 @@ def test_trim_to_one():
     assert h[0].content == "msg4"
 
 
+def test_trim_preserves_relative_order():
+    h = ConversationHistory()
+    h.add_user("u1")
+    h.add_system("sys")
+    h.add_assistant("a1")
+    h.add_user("u2")
+    h.trim(max_messages=3)
+    # System is always kept; the two most recent non-system messages survive,
+    # all in original relative order.
+    assert [(m.role, m.content) for m in h] == [
+        ("system", "sys"),
+        ("assistant", "a1"),
+        ("user", "u2"),
+    ]
+
+
+def test_trim_handles_duplicate_message_objects():
+    # The same Message object stored at multiple positions must be trimmed
+    # by position, not by object identity.
+    h = ConversationHistory()
+    shared = Message("user", "shared")
+    h = ConversationHistory(
+        [
+            Message("system", "s"),
+            shared,
+            Message("user", "mid"),
+            shared,
+            Message("user", "recent"),
+        ]
+    )
+    h.trim(max_messages=3)
+    assert [m.content for m in h] == ["s", "shared", "recent"]
+
+
 # ---------------------------------------------------------------------------
 # to_api_messages
 # ---------------------------------------------------------------------------
